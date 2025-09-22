@@ -1,0 +1,339 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\Invoice;
+use App\Models\Expense;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\AccountsPayable;
+use App\Models\InventoryPurchase;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+
+class ReportsController extends Controller
+{
+    /**
+     * Display reports dashboard
+     */
+    public function index()
+    {
+        return view('reports.index');
+    }
+
+    /**
+     * Display profit and loss report
+     */
+    public function profitLoss(Request $request)
+    {
+        // Get date range from request or default to current month
+        $startDate = $request->get('start_date', Carbon::now()->startOfMonth()->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::now()->endOfMonth()->format('Y-m-d'));
+
+        // Convert to Carbon instances for calculations
+        $start = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate)->endOfDay();
+
+        // REVENUE CALCULATIONS
+        $revenue = $this->calculateRevenue($start, $end);
+
+        // COST OF GOODS SOLD (COGS)
+        $cogs = $this->calculateCOGS($start, $end);
+
+        // GROSS PROFIT
+        $grossProfit = $revenue['total'] - $cogs['total'];
+        $grossProfitMargin = $revenue['total'] > 0 ? ($grossProfit / $revenue['total']) * 100 : 0;
+
+        // OPERATING EXPENSES
+        $operatingExpenses = $this->calculateOperatingExpenses($start, $end);
+
+        // NET PROFIT/LOSS
+        $netProfit = $grossProfit - $operatingExpenses['total'];
+        $netProfitMargin = $revenue['total'] > 0 ? ($netProfit / $revenue['total']) * 100 : 0;
+
+        // ADDITIONAL METRICS
+        $metrics = $this->calculateAdditionalMetrics($start, $end);
+
+        return view('reports.profit-loss', compact(
+            'startDate',
+            'endDate',
+            'revenue',
+            'cogs',
+            'grossProfit',
+            'grossProfitMargin',
+            'operatingExpenses',
+            'netProfit',
+            'netProfitMargin',
+            'metrics'
+        ));
+    }
+
+    /**
+     * Calculate revenue breakdown
+     */
+    private function calculateRevenue($start, $end)
+    {
+        // Get all invoices in the date range
+        $invoices = Invoice::whereBetween('invoice_date', [$start, $end])
+            ->with(['order.orderItems.product'])
+            ->get();
+
+        $revenue = [
+            'total' => 0,
+            'paid' => 0,
+            'outstanding' => 0,
+            'by_product' => [],
+            'by_client' => [],
+            'invoice_count' => $invoices->count(),
+            'details' => []
+        ];
+
+        foreach ($invoices as $invoice) {
+            $revenue['total'] += $invoice->total_amount;
+            $revenue['paid'] += $invoice->paid_amount;
+            $revenue['outstanding'] += $invoice->outstanding_amount;
+
+            // Revenue by product
+            foreach ($invoice->order->orderItems as $item) {
+                $productName = $item->product->name;
+                if (!isset($revenue['by_product'][$productName])) {
+                    $revenue['by_product'][$productName] = [
+                        'quantity' => 0,
+                        'revenue' => 0
+                    ];
+                }
+                $revenue['by_product'][$productName]['quantity'] += $item->quantity;
+                $revenue['by_product'][$productName]['revenue'] += $item->quantity * $item->unit_price;
+            }
+
+            // Revenue by client
+            $clientName = $invoice->order->client->name;
+            if (!isset($revenue['by_client'][$clientName])) {
+                $revenue['by_client'][$clientName] = 0;
+            }
+            $revenue['by_client'][$clientName] += $invoice->total_amount;
+
+            $revenue['details'][] = [
+                'invoice_number' => $invoice->invoice_number,
+                'client' => $clientName,
+                'date' => $invoice->invoice_date,
+                'amount' => $invoice->total_amount,
+                'status' => $invoice->payment_status
+            ];
+        }
+
+        // Sort by revenue
+        arsort($revenue['by_product']);
+        arsort($revenue['by_client']);
+
+        return $revenue;
+    }
+
+    /**
+     * Calculate Cost of Goods Sold
+     */
+    private function calculateCOGS($start, $end)
+    {
+        $cogs = [
+            'total' => 0,
+            'inventory_purchases' => 0,
+            'direct_costs' => 0,
+            'by_product' => [],
+            'details' => []
+        ];
+
+        // Get inventory purchases in the period
+        $inventoryPurchases = InventoryPurchase::whereBetween('purchase_date', [$start, $end])
+            ->with(['product', 'supplier'])
+            ->get();
+
+        foreach ($inventoryPurchases as $purchase) {
+            $cogs['inventory_purchases'] += $purchase->total_cost;
+            $cogs['total'] += $purchase->total_cost;
+
+            $productName = $purchase->product->name;
+            if (!isset($cogs['by_product'][$productName])) {
+                $cogs['by_product'][$productName] = 0;
+            }
+            $cogs['by_product'][$productName] += $purchase->total_cost;
+
+            $cogs['details'][] = [
+                'type' => 'Inventory Purchase',
+                'description' => $purchase->product->name,
+                'supplier' => $purchase->supplier->name,
+                'date' => $purchase->purchase_date,
+                'amount' => $purchase->total_cost
+            ];
+        }
+
+        // Get direct cost expenses (expenses related to production/delivery)
+        $directCostExpenses = Expense::whereBetween('date', [$start, $end])
+            ->whereIn('category', ['production', 'delivery', 'materials'])
+            ->get();
+
+        foreach ($directCostExpenses as $expense) {
+            $cogs['direct_costs'] += $expense->amount;
+            $cogs['total'] += $expense->amount;
+
+            $cogs['details'][] = [
+                'type' => 'Direct Cost',
+                'description' => $expense->description,
+                'category' => $expense->category,
+                'date' => $expense->date,
+                'amount' => $expense->amount
+            ];
+        }
+
+        arsort($cogs['by_product']);
+
+        return $cogs;
+    }
+
+    /**
+     * Calculate operating expenses
+     */
+    private function calculateOperatingExpenses($start, $end)
+    {
+        $expenses = [
+            'total' => 0,
+            'by_category' => [],
+            'details' => []
+        ];
+
+        // Get all operating expenses (excluding direct costs already counted in COGS)
+        $operatingExpenses = Expense::whereBetween('date', [$start, $end])
+            ->whereNotIn('category', ['production', 'delivery', 'materials'])
+            ->get();
+
+        foreach ($operatingExpenses as $expense) {
+            $expenses['total'] += $expense->amount;
+
+            // Group by category
+            $category = ucwords($expense->category);
+            if (!isset($expenses['by_category'][$category])) {
+                $expenses['by_category'][$category] = 0;
+            }
+            $expenses['by_category'][$category] += $expense->amount;
+
+            $expenses['details'][] = [
+                'description' => $expense->description,
+                'category' => $category,
+                'date' => $expense->date,
+                'amount' => $expense->amount
+            ];
+        }
+
+        // Add accounts payable that were paid in this period
+        $paidPayables = AccountsPayable::whereHas('payments', function($query) use ($start, $end) {
+            $query->whereBetween('payment_date', [$start, $end]);
+        })->with(['payments' => function($query) use ($start, $end) {
+            $query->whereBetween('payment_date', [$start, $end]);
+        }, 'supplier'])->get();
+
+        foreach ($paidPayables as $payable) {
+            foreach ($payable->payments as $payment) {
+                $expenses['total'] += $payment->amount;
+
+                $category = 'Supplier Payments';
+                if (!isset($expenses['by_category'][$category])) {
+                    $expenses['by_category'][$category] = 0;
+                }
+                $expenses['by_category'][$category] += $payment->amount;
+
+                $expenses['details'][] = [
+                    'description' => $payable->description . ' - ' . $payable->supplier->name,
+                    'category' => $category,
+                    'date' => $payment->payment_date,
+                    'amount' => $payment->amount
+                ];
+            }
+        }
+
+        arsort($expenses['by_category']);
+
+        return $expenses;
+    }
+
+    /**
+     * Calculate additional business metrics
+     */
+    private function calculateAdditionalMetrics($start, $end)
+    {
+        return [
+            'total_orders' => Order::whereBetween('created_at', [$start, $end])->count(),
+            'completed_orders' => Order::whereBetween('created_at', [$start, $end])
+                ->where('status', 'complete')->count(),
+            'average_order_value' => $this->calculateAverageOrderValue($start, $end),
+            'top_selling_products' => $this->getTopSellingProducts($start, $end),
+            'customer_acquisition' => $this->getNewCustomers($start, $end),
+            'payment_collection_rate' => $this->calculatePaymentCollectionRate($start, $end)
+        ];
+    }
+
+    /**
+     * Calculate average order value
+     */
+    private function calculateAverageOrderValue($start, $end)
+    {
+        $orders = Order::whereBetween('created_at', [$start, $end])
+            ->whereHas('invoice')
+            ->with('invoice')
+            ->get();
+
+        if ($orders->count() === 0) {
+            return 0;
+        }
+
+        $totalValue = $orders->sum(function($order) {
+            return $order->invoice->total_amount;
+        });
+
+        return $totalValue / $orders->count();
+    }
+
+    /**
+     * Get top selling products
+     */
+    private function getTopSellingProducts($start, $end)
+    {
+        return DB::table('order_items')
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->join('products', 'order_items.product_id', '=', 'products.id')
+            ->whereBetween('orders.created_at', [$start, $end])
+            ->select('products.name',
+                     DB::raw('SUM(order_items.quantity) as total_quantity'),
+                     DB::raw('SUM(order_items.quantity * order_items.unit_price) as total_revenue'))
+            ->groupBy('products.id', 'products.name')
+            ->orderBy('total_revenue', 'desc')
+            ->limit(5)
+            ->get();
+    }
+
+    /**
+     * Get new customers in period
+     */
+    private function getNewCustomers($start, $end)
+    {
+        return DB::table('clients')
+            ->whereBetween('created_at', [$start, $end])
+            ->count();
+    }
+
+    /**
+     * Calculate payment collection rate
+     */
+    private function calculatePaymentCollectionRate($start, $end)
+    {
+        $invoices = Invoice::whereBetween('invoice_date', [$start, $end])->get();
+
+        if ($invoices->count() === 0) {
+            return 0;
+        }
+
+        $totalInvoiced = $invoices->sum('total_amount');
+        $totalCollected = $invoices->sum('paid_amount');
+
+        return $totalInvoiced > 0 ? ($totalCollected / $totalInvoiced) * 100 : 0;
+    }
+}
