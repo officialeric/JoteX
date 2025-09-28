@@ -9,7 +9,7 @@ class InventoryPurchase extends Model
 {
     protected $fillable = [
         'supplier_id',
-        'product_id',
+        'item_name', // Replace product_id with item name
         'quantity',
         'unit_cost',
         'total_cost',
@@ -32,14 +32,6 @@ class InventoryPurchase extends Model
     public function supplier()
     {
         return $this->belongsTo(Supplier::class);
-    }
-
-    /**
-     * Get the product that owns the inventory purchase.
-     */
-    public function product()
-    {
-        return $this->belongsTo(Product::class);
     }
 
     /**

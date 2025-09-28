@@ -15,7 +15,7 @@
             <div>
                 <h1 class="text-2xl font-semibold text-gray-900">Profit & Loss Report</h1>
                 <p class="mt-1 text-sm text-gray-600">
-                    {{ date('M d, Y', strtotime($startDate)) }} - {{ date('M d, Y', strtotime($endDate)) }}
+                    Middleman Business Model - {{ date('M d, Y', strtotime($startDate)) }} to {{ date('M d, Y', strtotime($endDate)) }}
                 </p>
             </div>
         </div>
@@ -66,12 +66,12 @@
             <div class="ml-4">
                 <p class="text-sm font-medium text-gray-500">Total Revenue</p>
                 <p class="text-2xl font-semibold text-gray-900">TSH {{ number_format($revenue['total']) }}</p>
-                <p class="text-xs text-gray-500">{{ $revenue['invoice_count'] }} invoices</p>
+                <p class="text-xs text-gray-500">Commission + Discounts</p>
             </div>
         </div>
     </div>
 
-    <!-- Gross Profit -->
+    <!-- Commission Earned -->
     <div class="bg-white rounded-lg shadow-md p-6">
         <div class="flex items-center">
             <div class="flex-shrink-0">
@@ -82,11 +82,9 @@
                 </div>
             </div>
             <div class="ml-4">
-                <p class="text-sm font-medium text-gray-500">Gross Profit</p>
-                <p class="text-2xl font-semibold {{ $grossProfit >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                    TSH {{ number_format($grossProfit) }}
-                </p>
-                <p class="text-xs text-gray-500">{{ number_format($grossProfitMargin, 1) }}% margin</p>
+                <p class="text-sm font-medium text-gray-500">Commission Earned</p>
+                <p class="text-2xl font-semibold text-blue-600">TSH {{ number_format($revenue['commission'] ?? 0) }}</p>
+                <p class="text-xs text-gray-500">From transactions</p>
             </div>
         </div>
     </div>
@@ -140,54 +138,25 @@
                 <svg class="w-5 h-5 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"></path>
                 </svg>
-                REVENUE
+                REVENUE (Middleman Earnings)
             </h3>
             <div class="pl-7 space-y-2">
                 <div class="flex justify-between items-center py-2 border-b border-gray-100">
-                    <span class="text-sm text-gray-600">Total Sales Revenue</span>
-                    <span class="font-medium text-green-600">TSH {{ number_format($revenue['total']) }}</span>
+                    <span class="text-sm text-gray-600">Total Commissions Earned</span>
+                    <span class="font-medium text-green-600">TSH {{ number_format($revenue['commission'] ?? 0) }}</span>
                 </div>
-                <div class="flex justify-between items-center text-sm text-gray-500">
+                <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                    <span class="text-sm text-gray-600">Total Discounts Earned</span>
+                    <span class="font-medium text-green-600">TSH {{ number_format($revenue['discounts'] ?? 0) }}</span>
+                </div>
+                <div class="flex justify-between items-center py-3 border-t border-gray-300 bg-green-50 -mx-2 px-2 rounded">
+                    <span class="text-sm font-semibold text-gray-900">Total Revenue</span>
+                    <span class="font-bold text-green-600 text-lg">TSH {{ number_format($revenue['total']) }}</span>
+                </div>
+                <div class="flex justify-between items-center text-sm text-gray-500 pt-2">
                     <span>Collected: TSH {{ number_format($revenue['paid']) }}</span>
                     <span>Outstanding: TSH {{ number_format($revenue['outstanding']) }}</span>
                 </div>
-            </div>
-        </div>
-
-        <!-- Cost of Goods Sold -->
-        <div>
-            <h3 class="text-md font-medium text-gray-900 mb-3 flex items-center">
-                <svg class="w-5 h-5 text-orange-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
-                </svg>
-                COST OF GOODS SOLD
-            </h3>
-            <div class="pl-7 space-y-2">
-                <div class="flex justify-between items-center py-1">
-                    <span class="text-sm text-gray-600">Inventory Purchases</span>
-                    <span class="font-medium text-gray-900">TSH {{ number_format($cogs['inventory_purchases']) }}</span>
-                </div>
-                <div class="flex justify-between items-center py-1">
-                    <span class="text-sm text-gray-600">Direct Costs</span>
-                    <span class="font-medium text-gray-900">TSH {{ number_format($cogs['direct_costs']) }}</span>
-                </div>
-                <div class="flex justify-between items-center py-2 border-t border-gray-200">
-                    <span class="text-sm font-medium text-gray-900">Total COGS</span>
-                    <span class="font-semibold text-red-600">TSH {{ number_format($cogs['total']) }}</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Gross Profit -->
-        <div class="bg-gray-50 p-4 rounded-lg">
-            <div class="flex justify-between items-center">
-                <span class="text-lg font-semibold text-gray-900">GROSS PROFIT</span>
-                <span class="text-lg font-bold {{ $grossProfit >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                    TSH {{ number_format($grossProfit) }}
-                </span>
-            </div>
-            <div class="text-sm text-gray-500 mt-1">
-                Gross Profit Margin: {{ number_format($grossProfitMargin, 1) }}%
             </div>
         </div>
 
@@ -213,16 +182,17 @@
             </div>
         </div>
 
-        <!-- Net Profit -->
-        <div class="bg-{{ $netProfit >= 0 ? 'green' : 'red' }}-50 p-4 rounded-lg border border-{{ $netProfit >= 0 ? 'green' : 'red' }}-200">
-            <div class="flex justify-between items-center">
+        <!-- Net Profit/Loss -->
+        <div class="bg-{{ $netProfit >= 0 ? 'green' : 'red' }}-50 p-6 rounded-lg border border-{{ $netProfit >= 0 ? 'green' : 'red' }}-200">
+            <div class="flex justify-between items-center mb-3">
                 <span class="text-xl font-bold text-gray-900">NET {{ $netProfit >= 0 ? 'PROFIT' : 'LOSS' }}</span>
-                <span class="text-xl font-bold {{ $netProfit >= 0 ? 'text-green-600' : 'text-red-600' }}">
+                <span class="text-2xl font-bold {{ $netProfit >= 0 ? 'text-green-600' : 'text-red-600' }}">
                     TSH {{ number_format($netProfit) }}
                 </span>
             </div>
-            <div class="text-sm text-gray-600 mt-1">
-                Net Profit Margin: {{ number_format($netProfitMargin, 1) }}%
+            <div class="text-sm text-gray-600 space-y-1">
+                <div>Net Profit Margin: {{ number_format($netProfitMargin, 1) }}%</div>
+                <div class="text-xs">Revenue (TSH {{ number_format($revenue['total']) }}) - Operating Expenses (TSH {{ number_format($operatingExpenses['total']) }})</div>
             </div>
         </div>
     </div>
@@ -232,17 +202,17 @@
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
     <!-- Revenue Analysis -->
     <div class="bg-white rounded-lg shadow-md p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">Revenue Analysis</h3>
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Commission Analysis</h3>
         
-        <!-- Top Products by Revenue -->
+        <!-- Top Items by Commission -->
         @if(count($revenue['by_product']) > 0)
         <div class="mb-6">
-            <h4 class="text-md font-medium text-gray-700 mb-3">Top Products by Revenue</h4>
+            <h4 class="text-md font-medium text-gray-700 mb-3">Top Items by Commission Earned</h4>
             <div class="space-y-2">
-                @foreach(array_slice($revenue['by_product'], 0, 5, true) as $product => $data)
+                @foreach(array_slice($revenue['by_product'], 0, 5, true) as $item => $data)
                 <div class="flex justify-between items-center py-2 border-b border-gray-100">
                     <div>
-                        <span class="text-sm font-medium text-gray-900">{{ $product }}</span>
+                        <span class="text-sm font-medium text-gray-900">{{ $item }}</span>
                         <span class="text-xs text-gray-500 ml-2">({{ $data['quantity'] }} units)</span>
                     </div>
                     <span class="text-sm font-medium text-green-600">TSH {{ number_format($data['revenue']) }}</span>
@@ -252,10 +222,10 @@
         </div>
         @endif
 
-        <!-- Top Clients by Revenue -->
+        <!-- Top Clients by Commission -->
         @if(count($revenue['by_client']) > 0)
         <div>
-            <h4 class="text-md font-medium text-gray-700 mb-3">Top Clients by Revenue</h4>
+            <h4 class="text-md font-medium text-gray-700 mb-3">Top Clients by Commission Earned</h4>
             <div class="space-y-2">
                 @foreach(array_slice($revenue['by_client'], 0, 5, true) as $client => $amount)
                 <div class="flex justify-between items-center py-2 border-b border-gray-100">

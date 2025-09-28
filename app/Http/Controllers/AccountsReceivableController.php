@@ -73,12 +73,12 @@ class AccountsReceivableController extends Controller
      */
     public function show(Client $client)
     {
-        $client->load(['orders.invoice.payments', 'orders.orderItems.product']);
+        $client->load(['orders.invoice.payments', 'orders.supplier']);
 
         // Get all orders with invoices
         $ordersWithInvoices = $client->orders()
             ->whereHas('invoice')
-            ->with(['invoice.payments', 'orderItems.product'])
+            ->with(['invoice.payments', 'supplier'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -167,7 +167,7 @@ class AccountsReceivableController extends Controller
 
             // Reload invoice to get updated payment status
             $invoice->refresh();
-            $invoice->load(['order.client', 'order.orderItems.product']);
+            $invoice->load(['order.client', 'order.supplier']);
 
             // Send payment update notification via WhatsApp
             $invoiceController->sendPaymentUpdateViaWhatsApp($invoice, $paymentAmount, $paymentMethod);

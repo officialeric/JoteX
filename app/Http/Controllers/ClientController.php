@@ -54,7 +54,7 @@ class ClientController extends Controller
      */
     public function show(Client $client)
     {
-        $client->load(['orders.orderItems.product']);
+        $client->load(['orders.invoice.payments', 'orders.supplier']);
 
         return view('clients.show', compact('client'));
     }

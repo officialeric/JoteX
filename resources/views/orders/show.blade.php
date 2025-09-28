@@ -137,61 +137,70 @@
     <div class="lg:col-span-2">
         <div class="bg-white shadow rounded-lg">
             <div class="px-6 py-4 border-b border-gray-200">
-                <h3 class="text-lg font-medium text-gray-900">Order Items</h3>
+                <h3 class="text-lg font-medium text-gray-900">Order Details</h3>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Product
+                                Item
                             </th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Unit Price
+                                Supplier
                             </th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Quantity
+                                Boxes
                             </th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Total
+                                Items/Box
+                            </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Total Items
+                            </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Commission/Box
                             </th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                        @foreach($order->orderItems as $item)
-                            <tr>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center">
-                                        @if($item->product->photo)
-                                            <div class="flex-shrink-0 h-10 w-10">
-                                                <img class="h-10 w-10 rounded-lg object-cover" src="{{ $item->product->photo_url }}" alt="{{ $item->product->name }}">
-                                            </div>
-                                        @endif
-                                        <div class="{{ $item->product->photo ? 'ml-4' : '' }}">
-                                            <div class="text-sm font-medium text-gray-900">{{ $item->product->name }}</div>
-                                            <div class="text-sm text-gray-500">{{ $item->product->brand }}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                    TSH {{ number_format($item->unit_price, 0, '.', ',') }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                    {{ $item->quantity }} {{ $item->product->unit }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                                    TSH {{ number_format($item->total_price, 0, '.', ',') }}
-                                </td>
-                            </tr>
-                        @endforeach
+                        <tr>
+                            <td class="px-6 py-4">
+                                <div class="text-sm font-medium text-gray-900">{{ $order->item_name ?? 'N/A' }}</div>
+                                <div class="text-sm text-gray-500">TSH {{ number_format($order->item_price, 0, '.', ',') }} per box</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                {{ $order->supplier->name ?? 'N/A' }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                {{ $order->amount_of_boxes }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                {{ $order->quantity_per_box }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                {{ $order->total_quantity }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                TSH {{ number_format($order->commission_per_box, 0, '.', ',') }}
+                            </td>
+                        </tr>
                     </tbody>
                     <tfoot class="bg-gray-50">
                         <tr>
-                            <td colspan="3" class="px-6 py-4 text-sm font-medium text-gray-900 text-right">
-                                Total Items: {{ $order->orderItems->count() }}
+                            <td colspan="5" class="px-6 py-4 text-sm font-medium text-gray-900 text-right">
+                                Subtotal (to Supplier):
                             </td>
                             <td class="px-6 py-4 text-sm font-semibold text-gray-900">
-                                TSH {{ number_format($order->orderItems->sum('total_price'), 0, '.', ',') }}
+                                TSH {{ number_format($order->subtotal, 0, '.', ',') }}
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="5" class="px-6 py-4 text-sm font-medium text-gray-900 text-right">
+                                Total Commission:
+                            </td>
+                            <td class="px-6 py-4 text-sm font-semibold text-gray-900">
+                                TSH {{ number_format($order->total_commission, 0, '.', ',') }}
                             </td>
                         </tr>
                     </tfoot>

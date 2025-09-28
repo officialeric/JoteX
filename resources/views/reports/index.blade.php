@@ -25,7 +25,19 @@
             <div class="ml-4">
                 <p class="text-sm font-medium text-gray-500">This Month Revenue</p>
                 <p class="text-2xl font-semibold text-gray-900">
-                    TSH {{ number_format(\App\Models\Invoice::whereBetween('invoice_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_amount')) }}
+                    @php
+                        // Calculate monthly revenue from invoices (not just completed orders)
+                        $monthlyRevenue = 0;
+                        $monthlyInvoices = \App\Models\Invoice::with('order')
+                            ->whereBetween('invoice_date', [now()->startOfMonth(), now()->endOfMonth()])
+                            ->get();
+                        foreach ($monthlyInvoices as $invoice) {
+                            $orderCommission = $invoice->order->total_commission ?? 0;
+                            $orderDiscount = $invoice->order->discount ?? 0;
+                            $monthlyRevenue += $orderCommission + $orderDiscount;
+                        }
+                    @endphp
+                    TSH {{ number_format($monthlyRevenue) }}
                 </p>
             </div>
         </div>
@@ -52,7 +64,16 @@
 
     <!-- Net Profit -->
     @php
-        $thisMonthRevenue = \App\Models\Invoice::whereBetween('invoice_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_amount');
+        // Calculate monthly revenue from invoices (not just completed orders)
+        $thisMonthRevenue = 0;
+        $monthlyInvoices = \App\Models\Invoice::with('order')
+            ->whereBetween('invoice_date', [now()->startOfMonth(), now()->endOfMonth()])
+            ->get();
+        foreach ($monthlyInvoices as $invoice) {
+            $orderCommission = $invoice->order->total_commission ?? 0;
+            $orderDiscount = $invoice->order->discount ?? 0;
+            $thisMonthRevenue += $orderCommission + $orderDiscount;
+        }
         $thisMonthExpenses = \App\Models\Expense::whereBetween('date', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount');
         $netProfit = $thisMonthRevenue - $thisMonthExpenses;
     @endphp

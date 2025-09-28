@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Client;
-use App\Models\Product;
 use App\Models\Order;
 use App\Models\Invoice;
 use App\Models\Expense;
@@ -21,7 +20,7 @@ class DashboardController extends Controller
     {
         // Basic counts
         $totalClients = Client::count();
-        $totalProducts = Product::count();
+        $totalItems = Order::distinct('item_name')->count('item_name'); // Count distinct items ordered
         $totalSuppliers = Supplier::count();
 
         // Order statistics
@@ -30,8 +29,21 @@ class DashboardController extends Controller
         $processingOrders = Order::where('status', 'processing')->count();
         $completedOrders = Order::where('status', 'complete')->count();
 
-        // Financial statistics
-        $totalRevenue = Invoice::sum('total_amount');
+        // Financial statistics - Middleman model: Revenue = Commission + Discounts from invoiced orders
+        $totalRevenue = 0;
+        $totalCommission = 0;
+        $totalDiscounts = 0;
+        
+        // Calculate revenue from invoices (not just completed orders) for middleman business
+        $invoices = Invoice::with('order')->get();
+        foreach ($invoices as $invoice) {
+            $orderCommission = $invoice->order->total_commission ?? 0;
+            $orderDiscount = $invoice->order->discount ?? 0;
+            $totalCommission += $orderCommission;
+            $totalDiscounts += $orderDiscount;
+        }
+        $totalRevenue = $totalCommission + $totalDiscounts;
+        
         $totalOutstandingReceivables = Invoice::where('payment_status', '!=', 'paid')->sum('outstanding_amount');
         $totalPaidInvoices = Invoice::where('payment_status', 'paid')->sum('total_amount');
 
@@ -49,19 +61,35 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        // Monthly statistics
+        // Monthly statistics - Middleman model: Revenue = Commission + Discounts from invoiced orders
         $currentMonth = Carbon::now()->startOfMonth();
-        $monthlyRevenue = Invoice::where('invoice_date', '>=', $currentMonth)->sum('total_amount');
+        $monthlyRevenue = 0;
+        $monthlyCommission = 0;
+        $monthlyDiscounts = 0;
+        
+        // Calculate monthly revenue from invoices created this month
+        $monthlyInvoices = Invoice::with('order')
+            ->whereBetween('invoice_date', [$currentMonth, Carbon::now()->endOfMonth()])
+            ->get();
+        
+        foreach ($monthlyInvoices as $invoice) {
+            $orderCommission = $invoice->order->total_commission ?? 0;
+            $orderDiscount = $invoice->order->discount ?? 0;
+            $monthlyCommission += $orderCommission;
+            $monthlyDiscounts += $orderDiscount;
+        }
+        $monthlyRevenue = $monthlyCommission + $monthlyDiscounts;
+        
         $monthlyExpenses = Expense::where('date', '>=', $currentMonth)->sum('amount');
         $monthlyOrders = Order::where('created_at', '>=', $currentMonth)->count();
 
-        // Calculate net profit (simplified)
+        // Calculate net profit (Revenue - Expenses)
         $grossIncome = $totalRevenue;
         $netProfit = $grossIncome - $totalExpenses;
 
         return view('dashboard.index', compact(
             'totalClients',
-            'totalProducts',
+            'totalItems',
             'totalSuppliers',
             'totalOrders',
             'pendingOrders',

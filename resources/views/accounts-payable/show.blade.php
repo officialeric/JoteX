@@ -201,7 +201,7 @@
 @endif
 
 <!-- Payment History -->
-@if($accountsPayable->payments->count() > 0)
+@if($accountsPayable->payments && $accountsPayable->payments->count() > 0)
 <div class="bg-white rounded-lg shadow-md p-6">
     <h2 class="text-lg font-semibold text-gray-900 mb-4">Payment History</h2>
     <div class="overflow-x-auto">

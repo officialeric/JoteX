@@ -147,22 +147,13 @@
                                 Clients
                             </a>
 
-                            <a href="{{ route('products.index') }}"
-                               class="group flex items-center px-2 py-2 text-sm font-medium rounded-md {{ request()->routeIs('products.*') ? 'bg-blue-100 text-blue-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
-                                <svg class="mr-3 h-6 w-6 {{ request()->routeIs('products.*') ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500' }}"
-                                     fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                                </svg>
-                                Products
-                            </a>
-
                             <a href="{{ route('orders.index') }}"
                                class="group flex items-center px-2 py-2 text-sm font-medium rounded-md {{ request()->routeIs('orders.*') ? 'bg-blue-100 text-blue-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
                                 <svg class="mr-3 h-6 w-6 {{ request()->routeIs('orders.*') ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500' }}"
                                      fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                                 </svg>
-                                Purchase Requests
+                                Orders
                             </a>
 
                             <a href="{{ route('suppliers.index') }}"
@@ -298,17 +289,6 @@
                                     Clients
                                 </a>
 
-                                <a href="{{ route('products.index') }}"
-                                   class="group flex items-center px-2 py-2 text-sm font-medium rounded-md {{ request()->routeIs('products.*') ? 'bg-blue-100 text-blue-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
-                                    <svg class="mr-3 h-6 w-6 {{ request()->routeIs('products.*') ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500' }}"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                                    </svg>
-                                    Products
-                                </a>
-
                                 <a href="{{ route('orders.index') }}"
                                    class="group flex items-center px-2 py-2 text-sm font-medium rounded-md {{ request()->routeIs('orders.*') ? 'bg-blue-100 text-blue-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
                                     <svg class="mr-3 h-6 w-6 {{ request()->routeIs('orders.*') ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500' }}"
@@ -317,7 +297,7 @@
                                          stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                                     </svg>
-                                    Purchase Requests
+                                    Orders
                                 </a>
 
                                 <a href="{{ route('suppliers.index') }}"

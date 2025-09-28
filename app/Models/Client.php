@@ -23,6 +23,33 @@ class Client extends Model
     }
 
     /**
+     * Get the orders with their payment status.
+     */
+    public function ordersWithPaymentStatus()
+    {
+        return $this->orders()->with(['invoice.payments'])
+                    ->select('orders.*')
+                    ->selectRaw('
+                        CASE 
+                            WHEN invoices.payment_status = "paid" THEN "Paid"
+                            WHEN invoices.payment_status = "partial" THEN "Partial"
+                            ELSE "Unpaid"
+                        END as payment_status
+                    ')
+                    ->leftJoin('invoices', 'orders.invoice_id', '=', 'invoices.id');
+    }
+
+    /**
+     * Get unpaid orders for quick payment recording.
+     */
+    public function unpaidOrders()
+    {
+        return $this->orders()->whereHas('invoice', function($query) {
+            $query->whereIn('payment_status', ['unpaid', 'partial']);
+        })->with('invoice');
+    }
+
+    /**
      * Get the total number of orders for this client.
      */
     public function getTotalOrdersAttribute()
@@ -36,5 +63,15 @@ class Client extends Model
     public function getTotalSpentAttribute()
     {
         return $this->orders()->where('status', 'complete')->sum('total_cost');
+    }
+
+    /**
+     * Get outstanding amount from this client.
+     */
+    public function getOutstandingAmountAttribute()
+    {
+        return $this->orders()->whereHas('invoice', function($query) {
+            $query->whereIn('payment_status', ['unpaid', 'partial']);
+        })->sum('total_cost');
     }
 }

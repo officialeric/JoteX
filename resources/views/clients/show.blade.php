@@ -74,11 +74,11 @@
             <div class="px-6 py-4 space-y-4">
                 <div>
                     <dt class="text-sm font-medium text-gray-500">Total Orders</dt>
-                    <dd class="mt-1 text-2xl font-semibold text-gray-900">{{ $client->orders->count() }}</dd>
+                    <dd class="mt-1 text-2xl font-semibold text-gray-900">{{ $client->orders ? $client->orders->count() : 0 }}</dd>
                 </div>
                 <div>
                     <dt class="text-sm font-medium text-gray-500">Completed Orders</dt>
-                    <dd class="mt-1 text-2xl font-semibold text-green-600">{{ $client->orders->where('status', 'complete')->count() }}</dd>
+                    <dd class="mt-1 text-2xl font-semibold text-green-600">{{ $client->orders ? $client->orders->where('status', 'complete')->count() : 0 }}</dd>
                 </div>
                 <div>
                     <dt class="text-sm font-medium text-gray-500">Total Spent</dt>
@@ -97,7 +97,7 @@
                 <h3 class="text-lg font-medium text-gray-900">Order History</h3>
             </div>
             <div class="overflow-x-auto">
-                @if($client->orders->count() > 0)
+                @if($client->orders && $client->orders->count() > 0)
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
@@ -125,7 +125,7 @@
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
-                            @foreach($client->orders->sortByDesc('created_at') as $order)
+                            @foreach(($client->orders ?? collect())->sortByDesc('created_at') as $order)
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
                                         <a href="{{ route('orders.show', $order) }}" class="hover:text-blue-900">
@@ -153,7 +153,7 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-sm text-gray-900">
-                                        {{ $order->orderItems->count() }} items
+                                        {{ $order->item_name ?? 'N/A' }} ({{ $order->total_quantity }} items)
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                         <a href="{{ route('orders.show', $order) }}"

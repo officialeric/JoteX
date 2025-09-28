@@ -8,7 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
@@ -37,10 +37,7 @@ Route::middleware('auth')->group(function () {
     // Client management
     Route::resource('clients', ClientController::class);
 
-    // Product management
-    Route::resource('products', ProductController::class);
-
-    // Order management
+    // Order management (formerly "request purchase")
     Route::resource('orders', OrderController::class);
 
     // Expense management
@@ -62,6 +59,11 @@ Route::middleware('auth')->group(function () {
     // Accounts Payable
     Route::resource('accounts-payable', AccountsPayableController::class);
     Route::post('accounts-payable/{accounts_payable}/payment', [AccountsPayableController::class, 'recordPayment'])->name('accounts-payable.record-payment');
+
+    // Quick Payment Routes
+    Route::get('clients/{client}/quick-payment', [PaymentController::class, 'quickPayment'])->name('clients.quick-payment');
+    Route::post('payments/quick-payment', [PaymentController::class, 'processQuickPayment'])->name('payments.quick-payment');
+    Route::post('invoices/{invoice}/payment', [PaymentController::class, 'recordPayment'])->name('invoices.record-payment');
 
     // Reports
     Route::get('reports', [App\Http\Controllers\ReportsController::class, 'index'])->name('reports.index');

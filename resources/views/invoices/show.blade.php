@@ -94,7 +94,7 @@
     <!-- Invoice Header -->
     <div class="bg-white shadow rounded-lg mb-6">
         <div class="px-6 py-6">
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-1">
                 <!-- Invoice Information -->
                 <div>
                     <h3 class="text-lg font-medium text-gray-900 mb-4">Invoice Information</h3>
@@ -123,41 +123,12 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Supplier Information -->
-                <div>
-                    <h3 class="text-lg font-medium text-gray-900 mb-4">Supplier Information</h3>
-                    <div class="space-y-3">
-                        <div>
-                            <dt class="text-sm font-medium text-gray-500">Supplier Name</dt>
-                            <dd class="mt-1 text-sm text-gray-900">{{ $invoice->supplier->name }}</dd>
-                        </div>
-                        @if($invoice->supplier->contact_person)
-                            <div>
-                                <dt class="text-sm font-medium text-gray-500">Contact Person</dt>
-                                <dd class="mt-1 text-sm text-gray-900">{{ $invoice->supplier->contact_person }}</dd>
-                            </div>
-                        @endif
-                        @if($invoice->supplier->phone_number)
-                            <div>
-                                <dt class="text-sm font-medium text-gray-500">Phone</dt>
-                                <dd class="mt-1 text-sm text-gray-900">{{ $invoice->supplier->phone_number }}</dd>
-                            </div>
-                        @endif
-                        @if($invoice->supplier->email)
-                            <div>
-                                <dt class="text-sm font-medium text-gray-500">Email</dt>
-                                <dd class="mt-1 text-sm text-gray-900">{{ $invoice->supplier->email }}</dd>
-                            </div>
-                        @endif
-                    </div>
-                </div>
             </div>
         </div>
     </div>
 
-    <!-- Order Items -->
-    @if($invoice->order && $invoice->order->orderItems->count() > 0)
+    <!-- Order Details -->
+    @if($invoice->order)
         <div class="bg-white shadow rounded-lg mb-6" id="invoice-items">
             <div class="px-6 py-4 border-b border-gray-200">
                 <h3 class="text-lg font-medium text-gray-900">Invoice Items</h3>
@@ -170,46 +141,39 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Item
                             </th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Brand
-                            </th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Unit
+                            <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Boxes
                             </th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Quantity
+                                Items/Box
                             </th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Unit Price
+                                Total Items
                             </th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Total
+                                Subtotal
                             </th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                        @foreach($invoice->order->orderItems as $item)
-                            <tr>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="text-sm font-medium text-gray-900">{{ $item->product->name }}</div>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                    {{ $item->product->brand }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                    {{ $item->product->unit }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                                    {{ number_format($item->quantity) }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                                    TSH {{ number_format($item->unit_price, 0, '.', ',') }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right font-medium">
-                                    TSH {{ number_format($item->total_price, 0, '.', ',') }}
-                                </td>
-                            </tr>
-                        @endforeach
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium text-gray-900">{{ $invoice->order->item_name ?? 'N/A' }}</div>
+                                <div class="text-sm text-gray-500">TSH {{ number_format($invoice->order->item_price, 0, '.', ',') }} per box</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
+                                {{ number_format($invoice->order->amount_of_boxes) }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
+                                {{ number_format($invoice->order->quantity_per_box) }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
+                                {{ number_format($invoice->order->total_quantity) }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right font-medium">
+                                TSH {{ number_format($invoice->order->subtotal, 0, '.', ',') }}
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
@@ -258,7 +222,7 @@
     </div>
 
     <!-- Payment History -->
-    @if($invoice->payments->count() > 0)
+    @if($invoice->payments && $invoice->payments->count() > 0)
         <div class="bg-white shadow rounded-lg mb-6">
             <div class="px-6 py-4 border-b border-gray-200">
                 <h3 class="text-lg font-medium text-gray-900">Payment History</h3>

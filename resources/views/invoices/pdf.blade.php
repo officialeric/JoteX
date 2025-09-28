@@ -196,7 +196,7 @@
     </div>
 
     <!-- Items Table -->
-    @if($invoice->order && $invoice->order->orderItems->count() > 0)
+    @if($invoice->order)
         <table class="items-table">
             <thead>
                 <tr>
@@ -209,16 +209,20 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach($invoice->order->orderItems as $item)
-                    <tr>
-                        <td>{{ $item->product->name }}</td>
-                        <td>{{ $item->product->brand }}</td>
-                        <td>{{ $item->product->unit }}</td>
-                        <td class="text-right">{{ number_format($item->quantity) }}</td>
-                        <td class="text-right">TSH {{ number_format($item->unit_price, 0, '.', ',') }}</td>
-                        <td class="text-right">TSH {{ number_format($item->total_price, 0, '.', ',') }}</td>
-                    </tr>
-                @endforeach
+                <tr>
+                    <td>{{ $invoice->order->item_name ?? 'N/A' }}</td>
+                    <td>{{ $invoice->order->supplier->name ?? 'N/A' }}</td>
+                    <td>Boxes</td>
+                    <td class="text-right">{{ number_format($invoice->order->amount_of_boxes) }} boxes</td>
+                    <td class="text-right">TSH {{ number_format($invoice->order->item_price, 0, '.', ',') }}</td>
+                    <td class="text-right">TSH {{ number_format($invoice->order->subtotal, 0, '.', ',') }}</td>
+                </tr>
+                <tr>
+                    <td colspan="3"><em>Total Items: {{ number_format($invoice->order->total_quantity) }}</em></td>
+                    <td class="text-right"><em>{{ $invoice->order->quantity_per_box }} items/box</em></td>
+                    <td class="text-right"><em>Commission: TSH {{ number_format($invoice->order->total_commission, 0, '.', ',') }}</em></td>
+                    <td></td>
+                </tr>
             </tbody>
         </table>
     @endif

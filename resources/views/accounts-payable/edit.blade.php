@@ -140,7 +140,7 @@
                 </div>
                 <div>
                     <dt class="text-sm font-medium text-gray-500">Total Payments</dt>
-                    <dd class="text-lg font-semibold text-blue-600">{{ $accountsPayable->payments->count() }}</dd>
+                    <dd class="text-lg font-semibold text-blue-600">{{ $accountsPayable->payments ? $accountsPayable->payments->count() : 0 }}</dd>
                 </div>
             </div>
         </div>

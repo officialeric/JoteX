@@ -23,14 +23,6 @@ class Product extends Model
     ];
 
     /**
-     * Get the order items for the product.
-     */
-    public function orderItems()
-    {
-        return $this->hasMany(OrderItem::class);
-    }
-
-    /**
      * Get the photo URL.
      */
     public function getPhotoUrlAttribute()

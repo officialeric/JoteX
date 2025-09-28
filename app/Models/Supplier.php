@@ -17,11 +17,19 @@ class Supplier extends Model
     ];
 
     /**
-     * Get the invoices for the supplier.
+     * Get the orders for the supplier.
+     */
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Get the invoices through orders for the supplier.
      */
     public function invoices()
     {
-        return $this->hasMany(Invoice::class);
+        return $this->hasManyThrough(Invoice::class, Order::class);
     }
 
     /**

@@ -10,7 +10,6 @@ class Invoice extends Model
     protected $fillable = [
         'invoice_number',
         'order_id',
-        'supplier_id',
         'invoice_date',
         'due_date',
         'subtotal',
@@ -43,11 +42,19 @@ class Invoice extends Model
     }
 
     /**
-     * Get the supplier that owns the invoice.
+     * Get the client through the order.
+     */
+    public function client()
+    {
+        return $this->hasOneThrough(Client::class, Order::class, 'id', 'id', 'order_id', 'client_id');
+    }
+
+    /**
+     * Get the supplier through the order.
      */
     public function supplier()
     {
-        return $this->belongsTo(Supplier::class);
+        return $this->hasOneThrough(Supplier::class, Order::class, 'id', 'id', 'order_id', 'supplier_id');
     }
 
     /**

@@ -9,13 +9,18 @@ class Order extends Model
 {
     protected $fillable = [
         'client_id',
+        'supplier_id',
         'invoice_id',
+        'item_name',
+        'item_price',
+        'amount_of_boxes',
+        'quantity_per_box',
+        'total_quantity',
+        'commission_per_box',
+        'total_commission',
         'status',
         'payment_method',
         'subtotal',
-        'commission_fee_per_box',
-        'total_boxes',
-        'total_commission_fee',
         'bank_charge',
         'discount',
         'total_cost',
@@ -24,9 +29,10 @@ class Order extends Model
     ];
 
     protected $casts = [
+        'item_price' => 'decimal:2',
+        'commission_per_box' => 'decimal:2',
+        'total_commission' => 'decimal:2',
         'subtotal' => 'decimal:2',
-        'commission_fee_per_box' => 'decimal:2',
-        'total_commission_fee' => 'decimal:2',
         'bank_charge' => 'decimal:2',
         'discount' => 'decimal:2',
         'total_cost' => 'decimal:2',
@@ -42,11 +48,11 @@ class Order extends Model
     }
 
     /**
-     * Get the order items for the order.
+     * Get the supplier that owns the order.
      */
-    public function orderItems()
+    public function supplier()
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->belongsTo(Supplier::class);
     }
 
     /**
@@ -63,6 +69,53 @@ class Order extends Model
     public function accountsPayable()
     {
         return $this->hasOne(AccountsPayable::class);
+    }
+
+    /**
+     * Get the payments related to this order through its invoice.
+     */
+    public function payments()
+    {
+        return $this->hasManyThrough(Payment::class, Invoice::class, 'order_id', 'payable_id')
+                    ->where('payable_type', Invoice::class);
+    }
+
+    /**
+     * Boot method to handle order creation events.
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::created(function ($order) {
+            // Automatically create accounts payable for supplier when order is created
+            $order->accountsPayable()->create([
+                'supplier_id' => $order->supplier_id,
+                'description' => "Order #{$order->id} - {$order->item_name}",
+                'amount' => $order->subtotal, // Amount owed to supplier (excluding commission)
+                'due_date' => now()->addDays(30), // Default 30 days payment terms
+                'status' => 'pending',
+                'outstanding_amount' => $order->subtotal,
+                'allocation_status' => 'unallocated',
+            ]);
+
+            // Create invoice for client
+            $invoice = Invoice::create([
+                'invoice_number' => 'INV-' . str_pad($order->id, 6, '0', STR_PAD_LEFT),
+                'order_id' => $order->id,
+                'invoice_date' => now(),
+                'due_date' => now()->addDays(15), // Client payment terms
+                'subtotal' => $order->subtotal,
+                'commission_fee' => $order->total_commission,
+                'bank_charges' => $order->bank_charge,
+                'total_amount' => $order->total_cost,
+                'payment_status' => 'unpaid',
+                'outstanding_amount' => $order->total_cost,
+            ]);
+
+            // Update order with invoice_id
+            $order->update(['invoice_id' => $invoice->id]);
+        });
     }
 
     /**

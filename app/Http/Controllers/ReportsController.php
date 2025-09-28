@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Client;
 use App\Models\AccountsPayable;
 use App\Models\InventoryPurchase;
 use Illuminate\Support\Facades\DB;
@@ -35,21 +36,14 @@ class ReportsController extends Controller
         $start = Carbon::parse($startDate)->startOfDay();
         $end = Carbon::parse($endDate)->endOfDay();
 
-        // REVENUE CALCULATIONS
+        // REVENUE CALCULATIONS (Commission + Discounts)
         $revenue = $this->calculateRevenue($start, $end);
-
-        // COST OF GOODS SOLD (COGS)
-        $cogs = $this->calculateCOGS($start, $end);
-
-        // GROSS PROFIT
-        $grossProfit = $revenue['total'] - $cogs['total'];
-        $grossProfitMargin = $revenue['total'] > 0 ? ($grossProfit / $revenue['total']) * 100 : 0;
-
+        
         // OPERATING EXPENSES
         $operatingExpenses = $this->calculateOperatingExpenses($start, $end);
 
-        // NET PROFIT/LOSS
-        $netProfit = $grossProfit - $operatingExpenses['total'];
+        // NET PROFIT/LOSS (Revenue - Operating Expenses, no COGS for middleman business)
+        $netProfit = $revenue['total'] - $operatingExpenses['total'];
         $netProfitMargin = $revenue['total'] > 0 ? ($netProfit / $revenue['total']) * 100 : 0;
 
         // ADDITIONAL METRICS
@@ -59,9 +53,6 @@ class ReportsController extends Controller
             'startDate',
             'endDate',
             'revenue',
-            'cogs',
-            'grossProfit',
-            'grossProfitMargin',
             'operatingExpenses',
             'netProfit',
             'netProfitMargin',
@@ -76,13 +67,15 @@ class ReportsController extends Controller
     {
         // Get all invoices in the date range
         $invoices = Invoice::whereBetween('invoice_date', [$start, $end])
-            ->with(['order.orderItems.product'])
+            ->with(['order.supplier'])
             ->get();
 
         $revenue = [
             'total' => 0,
             'paid' => 0,
             'outstanding' => 0,
+            'commission' => 0,  // Track commission separately
+            'discounts' => 0,   // Track discounts separately
             'by_product' => [],
             'by_client' => [],
             'invoice_count' => $invoices->count(),
@@ -90,29 +83,36 @@ class ReportsController extends Controller
         ];
 
         foreach ($invoices as $invoice) {
-            $revenue['total'] += $invoice->total_amount;
-            $revenue['paid'] += $invoice->paid_amount;
-            $revenue['outstanding'] += $invoice->outstanding_amount;
+            // For middleman business, revenue is only commission + discount (not total sales)
+            // Get commission from the order directly to ensure accuracy
+            $commission = $invoice->order->total_commission ?? 0;
+            $discount = $invoice->order->discount ?? 0;
+            $invoiceRevenue = $commission + $discount;
+            
+            // Add to totals
+            $revenue['total'] += $invoiceRevenue;
+            $revenue['commission'] += $commission;  // Track commission
+            $revenue['discounts'] += $discount;     // Track discount
+            $revenue['paid'] += ($invoice->payment_status == 'paid') ? $invoiceRevenue : 0;
+            $revenue['outstanding'] += ($invoice->payment_status != 'paid') ? $invoiceRevenue : 0;
 
-            // Revenue by product
-            foreach ($invoice->order->orderItems as $item) {
-                $productName = $item->product->name;
-                if (!isset($revenue['by_product'][$productName])) {
-                    $revenue['by_product'][$productName] = [
-                        'quantity' => 0,
-                        'revenue' => 0
-                    ];
-                }
-                $revenue['by_product'][$productName]['quantity'] += $item->quantity;
-                $revenue['by_product'][$productName]['revenue'] += $item->quantity * $item->unit_price;
+            // Revenue by item (replacing product-based system)
+            $itemName = $invoice->order->item_name ?? 'Unknown Item';
+            if (!isset($revenue['by_product'][$itemName])) {
+                $revenue['by_product'][$itemName] = [
+                    'quantity' => 0,
+                    'revenue' => 0
+                ];
             }
+            $revenue['by_product'][$itemName]['quantity'] += $invoice->order->total_quantity ?? 0;
+            $revenue['by_product'][$itemName]['revenue'] += $invoiceRevenue;
 
             // Revenue by client
-            $clientName = $invoice->order->client->name;
+            $clientName = $invoice->order->client->name ?? 'Unknown Client';
             if (!isset($revenue['by_client'][$clientName])) {
                 $revenue['by_client'][$clientName] = 0;
             }
-            $revenue['by_client'][$clientName] += $invoice->total_amount;
+            $revenue['by_client'][$clientName] += $invoiceRevenue;
 
             $revenue['details'][] = [
                 'invoice_number' => $invoice->invoice_number,
@@ -272,13 +272,12 @@ class ReportsController extends Controller
     }
 
     /**
-     * Calculate average order value
+     * Calculate average order value (based on commission + discount earned)
      */
     private function calculateAverageOrderValue($start, $end)
     {
         $orders = Order::whereBetween('created_at', [$start, $end])
-            ->whereHas('invoice')
-            ->with('invoice')
+            ->where('status', 'complete')
             ->get();
 
         if ($orders->count() === 0) {
@@ -286,42 +285,31 @@ class ReportsController extends Controller
         }
 
         $totalValue = $orders->sum(function($order) {
-            return $order->invoice->total_amount;
+            return ($order->total_commission ?? 0) + ($order->discount ?? 0);
         });
 
         return $totalValue / $orders->count();
     }
 
     /**
-     * Get top selling products
+     * Get top selling items (by commission earned) in period
      */
     private function getTopSellingProducts($start, $end)
     {
-        return DB::table('order_items')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->join('products', 'order_items.product_id', '=', 'products.id')
+        return DB::table('orders')
             ->whereBetween('orders.created_at', [$start, $end])
-            ->select('products.name',
-                     DB::raw('SUM(order_items.quantity) as total_quantity'),
-                     DB::raw('SUM(order_items.quantity * order_items.unit_price) as total_revenue'))
-            ->groupBy('products.id', 'products.name')
+            ->where('orders.status', 'complete')
+            ->select('orders.item_name as name',
+                     DB::raw('SUM(orders.total_quantity) as total_quantity'),
+                     DB::raw('SUM(orders.total_commission + COALESCE(orders.discount, 0)) as total_revenue'))
+            ->groupBy('orders.item_name')
             ->orderBy('total_revenue', 'desc')
             ->limit(5)
             ->get();
     }
 
     /**
-     * Get new customers in period
-     */
-    private function getNewCustomers($start, $end)
-    {
-        return DB::table('clients')
-            ->whereBetween('created_at', [$start, $end])
-            ->count();
-    }
-
-    /**
-     * Calculate payment collection rate
+     * Calculate payment collection rate (percentage of invoiced amount collected)
      */
     private function calculatePaymentCollectionRate($start, $end)
     {
@@ -335,5 +323,13 @@ class ReportsController extends Controller
         $totalCollected = $invoices->sum('paid_amount');
 
         return $totalInvoiced > 0 ? ($totalCollected / $totalInvoiced) * 100 : 0;
+    }
+
+    /**
+     * Get new customers acquired in period
+     */
+    private function getNewCustomers($start, $end)
+    {
+        return Client::whereBetween('created_at', [$start, $end])->count();
     }
 }

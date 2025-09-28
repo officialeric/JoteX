@@ -5,11 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Order;
-use App\Models\Product;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Http\Controllers\InvoiceController;
 
 class OrderController extends Controller
 {
@@ -18,7 +16,7 @@ class OrderController extends Controller
      */
     public function index()
     {
-        $orders = Order::with(['client', 'orderItems.product'])
+        $orders = Order::with(['client', 'supplier', 'invoice'])
             ->orderBy('created_at', 'desc')
             ->paginate(15);
 
@@ -31,9 +29,9 @@ class OrderController extends Controller
     public function create()
     {
         $clients = Client::orderBy('name')->get();
-        $products = Product::where('stock_quantity', '>', 0)->orderBy('name')->get();
+        $suppliers = Supplier::orderBy('name')->get();
 
-        return view('orders.create', compact('clients', 'products'));
+        return view('orders.create', compact('clients', 'suppliers'));
     }
 
     /**
@@ -43,75 +41,47 @@ class OrderController extends Controller
     {
         $request->validate([
             'client_id' => 'required|exists:clients,id',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'item_name' => 'required|string|max:255',
+            'item_price' => 'required|numeric|min:0',
+            'amount_of_boxes' => 'required|integer|min:1',
+            'quantity_per_box' => 'required|integer|min:1|max:1000',
+            'commission_per_box' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,bank_transfer,check',
-            'commission_fee_per_box' => 'required|numeric|min:0|max:5000',
             'discount' => 'nullable|numeric|min:0',
-            'products' => 'required|array|min:1',
-            'products.*.product_id' => 'required|exists:products,id',
-            'products.*.quantity' => 'required|integer|min:1',
+            'notes' => 'nullable|string',
         ]);
 
         DB::transaction(function () use ($request) {
-            // Calculate totals
-            $productsCost = 0;
-            $totalBoxes = 0;
+            $subtotal = $request->amount_of_boxes * $request->item_price;
+            $totalCommission = $request->amount_of_boxes * $request->commission_per_box;
+            $totalQuantity = $request->amount_of_boxes * $request->quantity_per_box;
+            $bankCharge = Order::calculateBankCharge($subtotal + $totalCommission);
+            $discount = $request->discount ?? 0;
+            $totalCost = $subtotal + $totalCommission + $bankCharge - $discount;
 
-            foreach ($request->products as $productData) {
-                $product = Product::find($productData['product_id']);
-                $quantity = $productData['quantity'];
-                $productsCost += $product->purchasing_price * $quantity;
-
-                // Count boxes (assuming each product unit represents a box for commission calculation)
-                $totalBoxes += $quantity;
-            }
-
-            // Calculate commission fee (max 5000 per box)
-            $totalCommissionFee = min($request->commission_fee_per_box * $totalBoxes, 5000 * $totalBoxes);
-
-            // Calculate subtotal (products cost only)
-            $subtotal = $productsCost;
-
-            // Calculate bank charges based on subtotal + commission
-            $bankCharge = Order::calculateBankCharge($subtotal + $totalCommissionFee);
-
-            // Calculate total cost
-            $totalCost = $subtotal + $totalCommissionFee + $bankCharge;
-
-            // Create order
-            $order = Order::create([
+            Order::create([
                 'client_id' => $request->client_id,
-                'status' => 'pending',
-                'payment_method' => $request->payment_method,
+                'supplier_id' => $request->supplier_id,
+                'item_name' => $request->item_name,
+                'item_price' => $request->item_price,
+                'amount_of_boxes' => $request->amount_of_boxes,
+                'quantity_per_box' => $request->quantity_per_box,
+                'total_quantity' => $totalQuantity,
+                'commission_per_box' => $request->commission_per_box,
+                'total_commission' => $totalCommission,
                 'subtotal' => $subtotal,
-                'commission_fee_per_box' => $request->commission_fee_per_box,
-                'total_boxes' => $totalBoxes,
-                'total_commission_fee' => $totalCommissionFee,
                 'bank_charge' => $bankCharge,
-                'discount' => $request->discount ?? 0,
+                'discount' => $discount,
                 'total_cost' => $totalCost,
+                'payment_method' => $request->payment_method,
+                'notes' => $request->notes,
+                'status' => 'pending',
             ]);
-
-            // Create order items
-            foreach ($request->products as $productData) {
-                $product = Product::find($productData['product_id']);
-                $quantity = $productData['quantity'];
-                $unitPrice = $product->purchasing_price;
-                $totalPrice = $unitPrice * $quantity;
-
-                $order->orderItems()->create([
-                    'product_id' => $product->id,
-                    'quantity' => $quantity,
-                    'unit_price' => $unitPrice,
-                    'total_price' => $totalPrice,
-                ]);
-
-                // Update product stock
-                $product->decrement('stock_quantity', $quantity);
-            }
         });
 
         return redirect()->route('orders.index')
-            ->with('success', 'Purchase request created successfully!');
+            ->with('success', 'Order created successfully. Invoice and accounts payable have been automatically generated.');
     }
 
     /**
@@ -119,7 +89,8 @@ class OrderController extends Controller
      */
     public function show(Order $order)
     {
-        $order->load(['client', 'orderItems.product']);
+        $order->load(['client', 'supplier', 'invoice', 'accountsPayable']);
+
         return view('orders.show', compact('order'));
     }
 
@@ -128,15 +99,10 @@ class OrderController extends Controller
      */
     public function edit(Order $order)
     {
-        if ($order->status !== 'pending') {
-            return redirect()->route('orders.index')
-                ->with('error', 'Only pending orders can be edited.');
-        }
-
         $clients = Client::orderBy('name')->get();
-        $products = Product::orderBy('name')->get();
+        $suppliers = Supplier::orderBy('name')->get();
 
-        return view('orders.edit', compact('order', 'clients', 'products'));
+        return view('orders.edit', compact('order', 'clients', 'suppliers'));
     }
 
     /**
@@ -144,112 +110,73 @@ class OrderController extends Controller
      */
     public function update(Request $request, Order $order)
     {
-        if (!in_array($order->status, ['pending', 'processing'])) {
-            return redirect()->route('orders.index')
-                ->with('error', 'Only pending and processing orders can be updated.');
-        }
-
-        // If it's just a status update
-        if ($request->has('status') && !$request->has('client_id')) {
-            $request->validate([
-                'status' => 'required|in:pending,processing,complete',
-            ]);
-
-            $oldStatus = $order->status;
-            $newStatus = $request->status;
-
-            $order->update([
-                'status' => $newStatus,
-                'completed_at' => $newStatus === 'complete' ? now() : null,
-            ]);
-
-            // Auto-generate invoice when order is marked as complete
-            if ($oldStatus == 'pending' && $newStatus === 'processing') {
-                $this->generateInvoiceForOrder($order);
-            }
-
-            return redirect()->route('orders.index')
-                ->with('success', 'Order status updated successfully!' .
-                    ($newStatus === 'complete' ? ' Invoice has been generated automatically.' : ''));
-        }
-
-        // Full order update
         $request->validate([
             'client_id' => 'required|exists:clients,id',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'item_name' => 'required|string|max:255',
+            'item_price' => 'required|numeric|min:0',
+            'amount_of_boxes' => 'required|integer|min:1',
+            'quantity_per_box' => 'required|integer|min:1|max:1000',
+            'commission_per_box' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,bank_transfer,check',
-            'commission_fee_per_box' => 'required|numeric|min:0|max:5000',
             'discount' => 'nullable|numeric|min:0',
-            'products' => 'required|array|min:1',
-            'products.*.product_id' => 'required|exists:products,id',
-            'products.*.quantity' => 'required|integer|min:1',
+            'notes' => 'nullable|string',
+            'status' => 'required|in:pending,processing,complete',
         ]);
 
         DB::transaction(function () use ($request, $order) {
-            // Restore stock for existing order items
-            foreach ($order->orderItems as $orderItem) {
-                $orderItem->product->increment('stock_quantity', $orderItem->quantity);
-            }
+            $subtotal = $request->amount_of_boxes * $request->item_price;
+            $totalCommission = $request->amount_of_boxes * $request->commission_per_box;
+            $totalQuantity = $request->amount_of_boxes * $request->quantity_per_box;
+            $bankCharge = Order::calculateBankCharge($subtotal + $totalCommission);
+            $discount = $request->discount ?? 0;
+            $totalCost = $subtotal + $totalCommission + $bankCharge - $discount;
 
-            // Delete existing order items
-            $order->orderItems()->delete();
-
-            // Calculate new totals
-            $productsCost = 0;
-            $totalBoxes = 0;
-
-            foreach ($request->products as $productData) {
-                $product = Product::find($productData['product_id']);
-                $quantity = $productData['quantity'];
-                $productsCost += $product->purchasing_price * $quantity;
-                $totalBoxes += $quantity;
-            }
-
-            // Calculate commission fee (max 5000 per box)
-            $totalCommissionFee = min($request->commission_fee_per_box * $totalBoxes, 5000 * $totalBoxes);
-
-            // Calculate subtotal (products cost only)
-            $subtotal = $productsCost;
-
-            // Calculate bank charges based on subtotal + commission
-            $bankCharge = Order::calculateBankCharge($subtotal + $totalCommissionFee);
-
-            // Calculate total cost
-            $totalCost = $subtotal + $totalCommissionFee + $bankCharge;
-
-            // Update order
             $order->update([
                 'client_id' => $request->client_id,
-                'payment_method' => $request->payment_method,
+                'supplier_id' => $request->supplier_id,
+                'item_name' => $request->item_name,
+                'item_price' => $request->item_price,
+                'amount_of_boxes' => $request->amount_of_boxes,
+                'quantity_per_box' => $request->quantity_per_box,
+                'total_quantity' => $totalQuantity,
+                'commission_per_box' => $request->commission_per_box,
+                'total_commission' => $totalCommission,
                 'subtotal' => $subtotal,
-                'commission_fee_per_box' => $request->commission_fee_per_box,
-                'total_boxes' => $totalBoxes,
-                'total_commission_fee' => $totalCommissionFee,
                 'bank_charge' => $bankCharge,
-                'discount' => $request->discount ?? 0,
+                'discount' => $discount,
                 'total_cost' => $totalCost,
+                'payment_method' => $request->payment_method,
+                'notes' => $request->notes,
+                'status' => $request->status,
             ]);
 
-            // Create new order items
-            foreach ($request->products as $productData) {
-                $product = Product::find($productData['product_id']);
-                $quantity = $productData['quantity'];
-                $unitPrice = $product->purchasing_price;
-                $totalPrice = $unitPrice * $quantity;
-
-                $order->orderItems()->create([
-                    'product_id' => $product->id,
-                    'quantity' => $quantity,
-                    'unit_price' => $unitPrice,
-                    'total_price' => $totalPrice,
+            // Update related invoice and accounts payable
+            if ($order->invoice) {
+                $order->invoice->update([
+                    'subtotal' => $subtotal,
+                    'commission_fee' => $totalCommission,
+                    'bank_charges' => $bankCharge,
+                    'total_amount' => $totalCost,
+                    'outstanding_amount' => $totalCost - $order->invoice->paid_amount,
                 ]);
+            }
 
-                // Update product stock
-                $product->decrement('stock_quantity', $quantity);
+            if ($order->accountsPayable) {
+                $order->accountsPayable->update([
+                    'amount' => $subtotal,
+                    'outstanding_amount' => $subtotal - $order->accountsPayable->paid_amount,
+                ]);
+            }
+
+            // Mark as completed if status is complete and not already completed
+            if ($request->status === 'complete' && !$order->completed_at) {
+                $order->update(['completed_at' => now()]);
             }
         });
 
         return redirect()->route('orders.show', $order)
-            ->with('success', 'Order updated successfully!');
+            ->with('success', 'Order updated successfully.');
     }
 
     /**
@@ -257,93 +184,22 @@ class OrderController extends Controller
      */
     public function destroy(Order $order)
     {
-        if ($order->status !== 'pending') {
-            return redirect()->route('orders.index')
-                ->with('error', 'Only pending orders can be deleted.');
-        }
-
         DB::transaction(function () use ($order) {
-            // Restore product stock
-            foreach ($order->orderItems as $orderItem) {
-                $orderItem->product->increment('stock_quantity', $orderItem->quantity);
+            // Delete related records
+            if ($order->invoice) {
+                $order->invoice->payments()->delete();
+                $order->invoice->delete();
             }
-
+            
+            if ($order->accountsPayable) {
+                $order->accountsPayable->payments()->delete();
+                $order->accountsPayable->delete();
+            }
+            
             $order->delete();
         });
 
         return redirect()->route('orders.index')
-            ->with('success', 'Order deleted successfully!');
+            ->with('success', 'Order and related records deleted successfully.');
     }
-
-    /**
-     * Generate invoice automatically for completed order
-     */
-    private function generateInvoiceForOrder(Order $order)
-    {
-        // Check if invoice already exists
-        if ($order->invoice) {
-            return;
-        }
-
-        // Get the first supplier (you might want to make this configurable)
-        $supplier = Supplier::first();
-
-        if (!$supplier) {
-            // Create a default supplier if none exists
-            $supplier = Supplier::create([
-                'name' => 'Default Supplier',
-                'contact_person' => 'Admin',
-                'phone_number' => '+255 000 000 000',
-                'email' => 'supplier@company.com',
-                'address' => 'Default Address',
-                'notes' => 'Auto-created default supplier for invoice generation',
-            ]);
-        }
-
-        // Generate unique invoice number
-        $invoiceNumber = 'INV-' . date('Y') . '-' . str_pad($order->id, 6, '0', STR_PAD_LEFT);
-
-        // Ensure uniqueness
-        $counter = 1;
-        $originalInvoiceNumber = $invoiceNumber;
-        while (Invoice::where('invoice_number', $invoiceNumber)->exists()) {
-            $invoiceNumber = $originalInvoiceNumber . '-' . $counter;
-            $counter++;
-        }
-
-        // Create the invoice
-        $invoice = Invoice::create([
-            'invoice_number' => $invoiceNumber,
-            'order_id' => $order->id,
-            'supplier_id' => $supplier->id,
-            'invoice_date' => now()->toDateString(),
-            'due_date' => now()->addDays(30)->toDateString(), // 30 days payment terms
-            'subtotal' => $order->subtotal,
-            'commission_fee' => $order->total_commission_fee,
-            'bank_charges' => $order->bank_charge,
-            'total_amount' => $order->total_cost,
-            'payment_status' => 'unpaid',
-            'paid_amount' => 0,
-            'outstanding_amount' => $order->total_cost,
-            'notes' => 'Auto-generated invoice for completed order #' . $order->id,
-        ]);
-
-        // Link the invoice to the order
-        $order->update(['invoice_id' => $invoice->id]);
-
-        // Send invoice via WhatsApp
-        $this->sendInvoiceViaWhatsApp($invoice);
-    }
-
-    /**
-     * Send invoice PDF via WhatsApp using Twilio
-     */
-    private function sendInvoiceViaWhatsApp(Invoice $invoice)
-    {
-        // Create an instance of InvoiceController to send WhatsApp message
-        $invoiceController = new InvoiceController();
-        return $invoiceController->sendInvoiceViaWhatsApp($invoice);
-    }
-
-
 }

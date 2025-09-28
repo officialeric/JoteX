@@ -60,7 +60,7 @@ class InvoiceController extends Controller
         // If order_id is provided, pre-fill from order
         $order = null;
         if ($request->filled('order_id')) {
-            $order = Order::with(['client', 'orderItems.product'])->findOrFail($request->order_id);
+            $order = Order::with(['client', 'supplier'])->findOrFail($request->order_id);
         }
 
         return view('invoices.create', compact('suppliers', 'order'));
@@ -101,7 +101,7 @@ class InvoiceController extends Controller
      */
     public function show(Invoice $invoice)
     {
-        $invoice->load(['order.client', 'order.orderItems.product', 'supplier', 'payments']);
+        $invoice->load(['order.client', 'order.supplier', 'supplier', 'payments']);
 
         return view('invoices.show', compact('invoice'));
     }
@@ -181,7 +181,7 @@ class InvoiceController extends Controller
      */
     public function downloadPdf(Invoice $invoice)
     {
-        $invoice->load(['order.client', 'order.orderItems.product', 'supplier', 'payments']);
+        $invoice->load(['order.client', 'order.supplier', 'supplier', 'payments']);
 
         $pdf = Pdf::loadView('invoices.pdf', compact('invoice'));
 
@@ -195,7 +195,7 @@ class InvoiceController extends Controller
     {
         try {
             // Load invoice relationships
-            $invoice->load(['order.client', 'order.orderItems.product', 'supplier', 'payments']);
+            $invoice->load(['order.client', 'order.supplier', 'supplier', 'payments']);
 
             // Twilio credentials from .env
             $sid = env('TWILIO_ACCOUNT_SID');
@@ -219,7 +219,7 @@ class InvoiceController extends Controller
                              "👤 Client: {$invoice->order->client->name}\n" .
                              "💰 Total Amount: TSH " . number_format($invoice->total_amount) . "\n" .
                              "📅 Invoice Date: " . date('M d, Y', strtotime($invoice->invoice_date)) . "\n" .
-                             "📋 Products: " . $invoice->order->orderItems->count() . " items\n\n" .
+                             "📋 Item: {$invoice->order->item_name} ({$invoice->order->total_quantity} items)\n\n" .
                              "💳 *Payment Status:* {$paymentStatusInfo['status']}\n" .
                              "💵 Paid Amount: TSH " . number_format($invoice->paid_amount) . "\n" .
                              "⚖️ Outstanding: TSH " . number_format($invoice->outstanding_amount) . "\n\n" .
@@ -309,7 +309,7 @@ class InvoiceController extends Controller
     {
         try {
             // Load invoice relationships
-            $invoice->load(['order.client', 'order.orderItems.product', 'supplier', 'payments']);
+            $invoice->load(['order.client', 'order.supplier', 'supplier', 'payments']);
 
             // Twilio credentials from .env
             $sid = env('TWILIO_ACCOUNT_SID');

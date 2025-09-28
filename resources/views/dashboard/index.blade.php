@@ -194,8 +194,8 @@
                 </div>
                 <div class="ml-5 w-0 flex-1">
                     <dl>
-                        <dt class="text-sm font-medium text-gray-500 truncate">Total Products</dt>
-                        <dd class="text-lg font-medium text-gray-900">{{ number_format($totalProducts) }}</dd>
+                        <dt class="text-sm font-medium text-gray-500 truncate">Total Items</dt>
+                        <dd class="text-lg font-medium text-gray-900">{{ number_format($totalItems) }}</dd>
                     </dl>
                 </div>
             </div>
@@ -249,7 +249,7 @@
     <div class="bg-white shadow rounded-lg">
         <div class="px-4 py-5 sm:p-6">
             <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Recent Orders</h3>
-            @if($recentOrders->count() > 0)
+            @if($recentOrders && $recentOrders->count() > 0)
                 <div class="space-y-3">
                     @foreach($recentOrders as $order)
                         <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
@@ -297,12 +297,12 @@
                     Add Client
                 </a>
 
-                <a href="{{ route('products.create') }}"
+                <a href="{{ route('orders.create') }}"
                    class="inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
                     <svg class="-ml-1 mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
                     </svg>
-                    Add Product
+                    New Order
                 </a>
 
                 <a href="{{ route('expenses.create') }}"

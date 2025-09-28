@@ -1,6 +1,6 @@
 @extends('layouts.dashboard')
 
-@section('title', 'New Purchase Request')
+@section('title', 'Create Order')
 
 @section('content')
 <div class="mb-8">
@@ -12,262 +12,205 @@
             </svg>
         </a>
         <div>
-            <h1 class="text-2xl font-semibold text-gray-900">New Purchase Request</h1>
-            <p class="mt-1 text-sm text-gray-600">Create a new purchase request for a client.</p>
+            <h1 class="text-2xl font-semibold text-gray-900">Create New Order</h1>
+            <p class="mt-1 text-sm text-gray-600">Create a new order for middleman transaction</p>
         </div>
     </div>
 </div>
 
-<div class="max-w-4xl">
-    <form method="POST" action="{{ route('orders.store') }}" class="space-y-8">
-        @csrf
-
-        <!-- Client Information -->
-        <div class="bg-white shadow rounded-lg">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h3 class="text-lg font-medium text-gray-900">Client Information</h3>
-            </div>
-            <div class="px-6 py-6">
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                    <!-- Client Selection -->
-                    <div class="sm:col-span-2">
-                        <label for="client_id" class="block text-sm font-medium text-gray-700 mb-2">Client *</label>
-                        <select name="client_id" 
-                                id="client_id" 
-                                class="block w-full px-4 py-3 border @error('client_id') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200"
-                                required>
-                            <option value="">Select a client</option>
-                            @foreach($clients as $client)
-                                <option value="{{ $client->id }}" {{ old('client_id') == $client->id ? 'selected' : '' }}>
-                                    {{ $client->name }} - {{ $client->phone_number }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('client_id')
-                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Payment Method -->
-                    <div>
-                        <label for="payment_method" class="block text-sm font-medium text-gray-700 mb-2">Payment Method *</label>
-                        <select name="payment_method" 
-                                id="payment_method" 
-                                class="block w-full px-4 py-3 border @error('payment_method') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200"
-                                required>
-                            <option value="">Select payment method</option>
-                            <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>Cash</option>
-                            <option value="bank_transfer" {{ old('payment_method') == 'bank_transfer' ? 'selected' : '' }}>Bank Transfer</option>
-                            <option value="check" {{ old('payment_method') == 'check' ? 'selected' : '' }}>Check</option>
-                        </select>
-                        @error('payment_method')
-                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Commission Fee Per Box -->
-                    <div>
-                        <label for="commission_fee_per_box" class="block text-sm font-medium text-gray-700 mb-2">Commission Fee Per Box *</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <span class="text-gray-500 sm:text-sm">TSH</span>
-                            </div>
-                            <input type="number" 
-                                   name="commission_fee_per_box" 
-                                   id="commission_fee_per_box" 
-                                   value="{{ old('commission_fee_per_box', 0) }}"
-                                   class="block w-full pl-12 pr-4 py-3 border @error('commission_fee_per_box') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200"
-                                   placeholder="0"
-                                   min="0"
-                                   max="5000"
-                                   required>
-                        </div>
-                        <p class="mt-1 text-xs text-gray-500">Maximum 5,000 per box</p>
-                        @error('commission_fee_per_box')
-                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-            </div>
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white shadow rounded-lg">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-medium text-gray-900">Order Details</h3>
         </div>
+        <div class="px-6 py-6">
+            <form method="POST" action="{{ route('orders.store') }}" class="space-y-6">
+                @csrf
 
-        <!-- Products Selection -->
-        <div class="bg-white shadow rounded-lg">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-medium text-gray-900">Products</h3>
-                    <button type="button" 
-                            id="add-product" 
-                            class="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md text-blue-600 bg-blue-100 hover:bg-blue-200 transition duration-200">
-                        <svg class="-ml-1 mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                        </svg>
-                        Add Product
-                    </button>
-                </div>
-            </div>
-            <div class="px-6 py-6">
-                <div id="products-container">
-                    <!-- Product rows will be added here dynamically -->
-                </div>
-                @error('products')
-                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-        </div>
-
-        <!-- Order Summary -->
-        <div class="bg-white shadow rounded-lg">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h3 class="text-lg font-medium text-gray-900">Order Summary</h3>
-            </div>
-            <div class="px-6 py-6">
-                <div class="space-y-4">
-                    <div class="flex justify-between">
-                        <span class="text-sm text-gray-600">Products Cost:</span>
-                        <span class="text-sm font-medium text-gray-900" id="products-cost">TSH 0</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-sm text-gray-600">Commission Fee:</span>
-                        <span class="text-sm font-medium text-gray-900" id="commission-fee">TSH 0</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-sm text-gray-600">Bank Charges:</span>
-                        <span class="text-sm font-medium text-gray-900" id="bank-charges">TSH 0</span>
-                    </div>
-                    <div class="border-t border-gray-200 pt-4">
-                        <div class="flex justify-between">
-                            <span class="text-base font-medium text-gray-900">Total Cost:</span>
-                            <span class="text-base font-semibold text-gray-900" id="total-cost">TSH 0</span>
-                        </div>
-                    </div>
+                <!-- Client Selection -->
+                <div>
+                    <label for="client_id" class="block text-sm font-medium text-gray-700 mb-2">Client *</label>
+                    <select name="client_id" id="client_id" class="block w-full px-4 py-3 border @error('client_id') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Select client</option>
+                        @foreach($clients as $client)
+                            <option value="{{ $client->id }}" {{ old('client_id') == $client->id ? 'selected' : '' }}>
+                                {{ $client->name }} - {{ $client->phone_number }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('client_id')
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
-                <!-- Discount (Internal Use) -->
-                <div class="mt-6">
-                    <label for="discount" class="block text-sm font-medium text-gray-700 mb-2">
-                        Discount (Internal Profit Tracking)
-                    </label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <span class="text-gray-500 sm:text-sm">TSH</span>
-                        </div>
-                        <input type="number" 
-                               name="discount" 
-                               id="discount" 
-                               value="{{ old('discount', 0) }}"
-                               class="block w-full pl-12 pr-4 py-3 border @error('discount') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200"
-                               placeholder="0"
-                               min="0">
+                <!-- Supplier Selection -->
+                <div>
+                    <label for="supplier_id" class="block text-sm font-medium text-gray-700 mb-2">Supplier *</label>
+                    <select name="supplier_id" id="supplier_id" class="block w-full px-4 py-3 border @error('supplier_id') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Select supplier</option>
+                        @foreach($suppliers as $supplier)
+                            <option value="{{ $supplier->id }}" {{ old('supplier_id') == $supplier->id ? 'selected' : '' }}>
+                                {{ $supplier->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('supplier_id')
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Item Details -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="item_name" class="block text-sm font-medium text-gray-700 mb-2">Item Name *</label>
+                        <input type="text" name="item_name" id="item_name" value="{{ old('item_name') }}" class="block w-full px-4 py-3 border @error('item_name') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., Rice bags, Fertilizer" required>
+                        @error('item_name')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
                     </div>
-                    <p class="mt-1 text-xs text-gray-500">This discount is for internal profit tracking only and will not appear on the invoice.</p>
+
+                    <div>
+                        <label for="item_price" class="block text-sm font-medium text-gray-700 mb-2">Price per Box (TSH) *</label>
+                        <input type="number" name="item_price" id="item_price" value="{{ old('item_price') }}" class="block w-full px-4 py-3 border @error('item_price') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" min="0" step="0.01" placeholder="50000" required>
+                        @error('item_price')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <!-- Quantity Details -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label for="amount_of_boxes" class="block text-sm font-medium text-gray-700 mb-2">Number of Boxes *</label>
+                        <input type="number" name="amount_of_boxes" id="amount_of_boxes" value="{{ old('amount_of_boxes') }}" class="block w-full px-4 py-3 border @error('amount_of_boxes') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" min="1" placeholder="10" required>
+                        @error('amount_of_boxes')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="quantity_per_box" class="block text-sm font-medium text-gray-700 mb-2">Items per Box *</label>
+                        <input type="number" name="quantity_per_box" id="quantity_per_box" value="{{ old('quantity_per_box') }}" class="block w-full px-4 py-3 border @error('quantity_per_box') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" min="1" placeholder="50" required>
+                        @error('quantity_per_box')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="commission_per_box" class="block text-sm font-medium text-gray-700 mb-2">Commission per Box (TSH) *</label>
+                        <input type="number" name="commission_per_box" id="commission_per_box" value="{{ old('commission_per_box') }}" class="block w-full px-4 py-3 border @error('commission_per_box') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" min="0" step="0.01" placeholder="2500" required>
+                        @error('commission_per_box')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <!-- Payment Method -->
+                <div>
+                    <label for="payment_method" class="block text-sm font-medium text-gray-700 mb-2">Payment Method *</label>
+                    <select name="payment_method" id="payment_method" class="block w-full px-4 py-3 border @error('payment_method') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Select payment method</option>
+                        <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>Cash</option>
+                        <option value="bank_transfer" {{ old('payment_method') == 'bank_transfer' ? 'selected' : '' }}>Bank Transfer</option>
+                        <option value="check" {{ old('payment_method') == 'check' ? 'selected' : '' }}>Check</option>
+                    </select>
+                    @error('payment_method')
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Optional Discount -->
+                <div>
+                    <label for="discount" class="block text-sm font-medium text-gray-700 mb-2">Discount (TSH)</label>
+                    <input type="number" name="discount" id="discount" value="{{ old('discount', 0) }}" class="block w-full px-4 py-3 border @error('discount') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" min="0" step="0.01" placeholder="0">
+                    <p class="mt-1 text-sm text-gray-500">Additional discount for client (optional)</p>
                     @error('discount')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
-            </div>
-        </div>
 
-        <!-- Submit Buttons -->
-        <div class="flex justify-end space-x-3">
-            <a href="{{ route('orders.index') }}" 
-               class="bg-white py-3 px-4 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-200">
-                Cancel
-            </a>
-            <button type="submit" 
-                    class="inline-flex justify-center py-3 px-4 border border-transparent shadow-sm text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-200">
-                Create Purchase Request
-            </button>
+                <!-- Notes -->
+                <div>
+                    <label for="notes" class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+                    <textarea name="notes" id="notes" rows="3" class="block w-full px-4 py-3 border @error('notes') border-red-300 @else border-gray-300 @enderror rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Any additional notes about the order...">{{ old('notes') }}</textarea>
+                    @error('notes')
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Order Summary -->
+                <div class="bg-gray-50 p-4 rounded-lg border">
+                    <h4 class="text-md font-medium text-gray-900 mb-3">Order Summary</h4>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Total Quantity:</span>
+                            <span id="total-quantity" class="font-medium">0 items</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Subtotal:</span>
+                            <span id="subtotal" class="font-medium">TSH 0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Total Commission:</span>
+                            <span id="total-commission" class="font-medium text-blue-600">TSH 0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Bank Charges:</span>
+                            <span id="bank-charges" class="font-medium">TSH 0</span>
+                        </div>
+                        <div class="border-t pt-2 flex justify-between font-semibold">
+                            <span>Total Cost:</span>
+                            <span id="total-cost">TSH 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="flex justify-end space-x-4 pt-6 border-t border-gray-200">
+                    <a href="{{ route('orders.index') }}" 
+                       class="px-6 py-3 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-200">
+                        Cancel
+                    </a>
+                    <button type="submit" 
+                            class="px-6 py-3 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-200">
+                        Create Order
+                    </button>
+                </div>
+            </form>
         </div>
-    </form>
+    </div>
 </div>
 
 <script>
+// Auto-calculate totals when quantities change
 document.addEventListener('DOMContentLoaded', function() {
-    const products = @json($products);
-    const productsContainer = document.getElementById('products-container');
-    const addProductBtn = document.getElementById('add-product');
-    let productIndex = 0;
-
-    // Add first product row on page load
-    addProductRow();
-
-    addProductBtn.addEventListener('click', function() {
-        addProductRow();
-    });
-
-    function addProductRow() {
-        const productRow = document.createElement('div');
-        productRow.className = 'product-row grid grid-cols-1 gap-4 sm:grid-cols-4 items-end border-b border-gray-200 pb-4 mb-4';
-        productRow.innerHTML = `
-            <div class="sm:col-span-2">
-                <label class="block text-sm font-medium text-gray-700 mb-2">Product</label>
-                <select name="products[${productIndex}][product_id]" class="product-select block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" required>
-                    <option value="">Select a product</option>
-                    ${products.map(product => `<option value="${product.id}" data-price="${product.purchasing_price}" data-stock="${product.stock_quantity}" data-unit="${product.unit}">${product.name} - ${product.brand} (Stock: ${product.stock_quantity} ${product.unit})</option>`).join('')}
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Quantity</label>
-                <input type="number" name="products[${productIndex}][quantity]" class="quantity-input block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="0" min="1" required>
-            </div>
-            <div>
-                <button type="button" class="remove-product w-full px-4 py-3 border border-red-300 text-sm font-medium rounded-lg text-red-700 bg-red-50 hover:bg-red-100 transition duration-200">
-                    Remove
-                </button>
-            </div>
-        `;
-
-        productsContainer.appendChild(productRow);
-
-        // Add event listeners
-        const removeBtn = productRow.querySelector('.remove-product');
-        const productSelect = productRow.querySelector('.product-select');
-        const quantityInput = productRow.querySelector('.quantity-input');
-
-        removeBtn.addEventListener('click', function() {
-            if (productsContainer.children.length > 1) {
-                productRow.remove();
-                updateSummary();
-            }
-        });
-
-        productSelect.addEventListener('change', updateSummary);
-        quantityInput.addEventListener('input', updateSummary);
-
-        productIndex++;
+    const amountOfBoxes = document.getElementById('amount_of_boxes');
+    const quantityPerBox = document.getElementById('quantity_per_box');
+    const itemPrice = document.getElementById('item_price');
+    const commissionPerBox = document.getElementById('commission_per_box');
+    const discount = document.getElementById('discount');
+    
+    function updateCalculatedFields() {
+        const boxes = parseInt(amountOfBoxes.value) || 0;
+        const itemsPerBox = parseInt(quantityPerBox.value) || 0;
+        const price = parseFloat(itemPrice.value) || 0;
+        const commission = parseFloat(commissionPerBox.value) || 0;
+        const discountAmount = parseFloat(discount.value) || 0;
+        
+        const totalQuantity = boxes * itemsPerBox;
+        const subtotal = boxes * price;
+        const totalCommission = boxes * commission;
+        const bankCharges = calculateBankCharges(subtotal + totalCommission);
+        const totalCost = subtotal + totalCommission + bankCharges - discountAmount;
+        
+        // Update display
+        document.getElementById('total-quantity').textContent = totalQuantity.toLocaleString() + ' items';
+        document.getElementById('subtotal').textContent = 'TSH ' + subtotal.toLocaleString();
+        document.getElementById('total-commission').textContent = 'TSH ' + totalCommission.toLocaleString();
+        document.getElementById('bank-charges').textContent = 'TSH ' + bankCharges.toLocaleString();
+        document.getElementById('total-cost').textContent = 'TSH ' + totalCost.toLocaleString();
     }
-
-    function updateSummary() {
-        let productsCost = 0;
-        let totalBoxes = 0;
-
-        document.querySelectorAll('.product-row').forEach(row => {
-            const select = row.querySelector('.product-select');
-            const quantityInput = row.querySelector('.quantity-input');
-            
-            if (select.value && quantityInput.value) {
-                const option = select.selectedOptions[0];
-                const price = parseFloat(option.dataset.price);
-                const quantity = parseInt(quantityInput.value);
-                
-                productsCost += price * quantity;
-                totalBoxes += quantity;
-            }
-        });
-
-        const commissionFeePerBox = parseFloat(document.getElementById('commission_fee_per_box').value) || 0;
-        const commissionFee = Math.min(commissionFeePerBox * totalBoxes, 5000 * totalBoxes);
-        const subtotal = productsCost + commissionFee;
-        const bankCharges = calculateBankCharges(subtotal);
-        const totalCost = subtotal + bankCharges;
-
-        document.getElementById('products-cost').textContent = 'TSH ' + productsCost.toLocaleString('en-US');
-        document.getElementById('commission-fee').textContent = 'TSH ' + commissionFee.toLocaleString('en-US');
-        document.getElementById('bank-charges').textContent = 'TSH ' + bankCharges.toLocaleString('en-US');
-        document.getElementById('total-cost').textContent = 'TSH ' + totalCost.toLocaleString('en-US');
-    }
-
+    
     function calculateBankCharges(totalCost) {
         if (totalCost >= 500000 && totalCost <= 599999) return 8000;
         if (totalCost >= 600000 && totalCost <= 2999999) return 12000;
@@ -276,8 +219,14 @@ document.addEventListener('DOMContentLoaded', function() {
         if (totalCost >= 10000000 && totalCost <= 25000000) return 19000;
         return 0;
     }
-
-    document.getElementById('commission_fee_per_box').addEventListener('input', updateSummary);
+    
+    // Add event listeners to all relevant fields
+    [amountOfBoxes, quantityPerBox, itemPrice, commissionPerBox, discount].forEach(field => {
+        field.addEventListener('input', updateCalculatedFields);
+    });
+    
+    // Initial calculation
+    updateCalculatedFields();
 });
 </script>
 @endsection
